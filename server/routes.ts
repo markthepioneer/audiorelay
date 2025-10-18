@@ -25,6 +25,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       if (!response.ok) {
+        if (response.status === 404) {
+          throw new Error(`Webhook endpoint not found (404). Please check that the webhook URL is correct and the n8n workflow is active.`);
+        }
         throw new Error(`Webhook request failed with status ${response.status}`);
       }
 

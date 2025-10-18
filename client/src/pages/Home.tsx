@@ -158,18 +158,26 @@ export default function Home() {
       setIsConnected(true);
     } catch (error: any) {
       console.error("Failed to send to webhook:", error);
+      
+      // Check if it's a 404 error (webhook doesn't exist)
+      const errorMessage = error.message || "Failed to send";
+      const is404Error = errorMessage.includes("404") || errorMessage.includes("not found");
+      
       setSentences(prev =>
         prev.map(s =>
           s.id === sentence.id
-            ? { ...s, status: "failed" as const, error: "Failed to send" }
+            ? { ...s, status: "failed" as const, error: errorMessage }
             : s
         )
       );
       setIsConnected(false);
       
+      // Show more helpful error messages
       toast({
-        title: "Webhook Error",
-        description: "Failed to send sentence to webhook",
+        title: is404Error ? "Webhook Not Found" : "Webhook Error",
+        description: is404Error 
+          ? "The n8n webhook endpoint doesn't exist. Please verify the webhook URL is correct and active in n8n."
+          : "Failed to send sentence to webhook. Check your connection and try again.",
         variant: "destructive",
       });
     }

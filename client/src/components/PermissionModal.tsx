@@ -32,48 +32,45 @@ export function PermissionModal({ open, onRetry, onCancel, error }: PermissionMo
             </DialogTitle>
           </div>
           <DialogDescription>
-            <div className="space-y-3 pt-2">
-              {error ? (
-                <>
-                  <p>
-                    This application needs access to your microphone to transcribe your speech.
-                    It looks like access was denied.
-                  </p>
-                  <div className="bg-muted/50 p-4 rounded-md space-y-2">
-                    <p className="font-medium text-foreground">Troubleshooting steps:</p>
-                    <ol className="list-decimal list-inside space-y-1 text-sm">
-                      <li>Check your browser's address bar for a microphone icon</li>
-                      <li>Click it and allow microphone access for this site</li>
-                      <li>Refresh the page if needed</li>
-                      <li>Ensure no other app is using your microphone</li>
-                    </ol>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    Error: {error}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p>
-                    This application uses your device's microphone to capture and transcribe your speech in real-time.
-                  </p>
-                  <div className="bg-muted/50 p-4 rounded-md space-y-2">
-                    <p className="font-medium text-foreground">What happens next:</p>
-                    <ul className="list-disc list-inside space-y-1 text-sm">
-                      <li>Your browser will ask for microphone permission</li>
-                      <li>Click "Allow" to enable speech recognition</li>
-                      <li>Your audio is processed locally in your browser</li>
-                      <li>Only complete sentences are sent to your webhook</li>
-                    </ul>
-                  </div>
-                  <p className="text-sm text-muted-foreground">
-                    We respect your privacy. Audio is not stored or recorded.
-                  </p>
-                </>
-              )}
-            </div>
+            {error ? 
+              "This application needs access to your microphone to transcribe your speech. It looks like access was denied." :
+              "This application uses your device's microphone to capture and transcribe your speech in real-time."
+            }
           </DialogDescription>
         </DialogHeader>
+        <div className="space-y-3 py-4">
+          {error ? (
+            <>
+              <div className="bg-muted/50 p-4 rounded-md space-y-2">
+                <div className="font-medium text-foreground">Troubleshooting steps:</div>
+                <ol className="list-decimal list-inside space-y-1 text-sm">
+                  <li>Check your browser's address bar for a microphone icon</li>
+                  <li>Click it and allow microphone access for this site</li>
+                  <li>Refresh the page if needed</li>
+                  <li>Ensure no other app is using your microphone</li>
+                </ol>
+              </div>
+              <div className="text-sm text-muted-foreground">
+                Error: {error}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="bg-muted/50 p-4 rounded-md space-y-2">
+                <div className="font-medium text-foreground">What happens next:</div>
+                <ul className="list-disc list-inside space-y-1 text-sm">
+                  <li>Your browser will ask for microphone permission</li>
+                  <li>Click "Allow" to enable speech recognition</li>
+                  <li>Your audio is processed locally in your browser</li>
+                  <li>Only complete sentences are sent to your webhook</li>
+                </ul>
+              </div>
+              <div className="text-sm text-muted-foreground">
+                We respect your privacy. Audio is not stored or recorded.
+              </div>
+            </>
+          )}
+        </div>
         <DialogFooter className="gap-2">
           <Button
             data-testid="button-cancel-permission"
