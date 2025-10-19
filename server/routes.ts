@@ -5,6 +5,23 @@ import { webhookRequestSchema } from "@shared/schema";
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Test webhook endpoint for local testing
+  app.post("/api/test-webhook", async (req, res) => {
+    console.log("[Test Webhook] Received:", {
+      text: req.body.text,
+      timestamp: new Date(req.body.timestamp).toISOString()
+    });
+    
+    res.json({
+      success: true,
+      message: "Test webhook received successfully",
+      received: {
+        text: req.body.text,
+        timestamp: req.body.timestamp
+      }
+    });
+  });
+
   app.post("/api/webhook/send", async (req, res) => {
     try {
       const requestSchema = webhookRequestSchema.extend({

@@ -182,9 +182,24 @@ export function Settings({ open, onOpenChange, webhookUrl, onWebhookUrlChange }:
                 {isValidating ? "Testing..." : "Test"}
               </Button>
             </div>
-            <p className="text-sm text-muted-foreground">
-              Enter the full URL of your webhook endpoint. Use the Test button to verify the connection.
-            </p>
+            <div className="flex items-center gap-2">
+              <Button
+                data-testid="button-use-test-webhook"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  const testUrl = `${window.location.origin}/api/test-webhook`;
+                  setTempUrl(testUrl);
+                  setValidationStatus("idle");
+                }}
+                className="text-xs"
+              >
+                Use Test Webhook
+              </Button>
+              <span className="text-xs text-muted-foreground">
+                Click to use local test endpoint (logs to console)
+              </span>
+            </div>
           </div>
 
           <div className="rounded-lg bg-muted/50 p-3 space-y-2">
