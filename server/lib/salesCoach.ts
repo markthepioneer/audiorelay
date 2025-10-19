@@ -133,7 +133,9 @@ Return your analysis as JSON.`;
     });
 
     const responseText = completion.choices[0]?.message?.content;
+    
     if (!responseText) {
+      console.error("[Sales Coach] No content in AI response");
       throw new Error("No response from AI");
     }
 
