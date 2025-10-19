@@ -1,10 +1,35 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { webhookRequestSchema } from "@shared/schema";
-
+import { webhookRequestSchema, aiAnalysisRequestSchema } from "@shared/schema";
+import { analyzeSentence } from "./lib/salesCoach";
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // AI analysis endpoint for generating real-time coaching nudges
+  app.post("/api/analyze", async (req, res) => {
+    try {
+      const body = aiAnalysisRequestSchema.parse(req.body);
+      
+      console.log(`[AI Analysis] Analyzing sentence at ${body.elapsedTime}s into call`);
+      
+      const result = await analyzeSentence(
+        body.sentence,
+        body.conversationState,
+        body.elapsedTime
+      );
+      
+      console.log(`[AI Analysis] Generated ${result.nudges.length} nudges`);
+      
+      res.json(result);
+    } catch (error: any) {
+      console.error("[AI Analysis] Error:", error.message);
+      res.status(500).json({
+        nudges: [],
+        updatedState: req.body.conversationState,
+      });
+    }
+  });
+
   // Test webhook endpoint for local testing
   app.post("/api/test-webhook", async (req, res) => {
     console.log("[Test Webhook] Received:", {

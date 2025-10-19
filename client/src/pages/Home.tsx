@@ -4,9 +4,10 @@ import { RecordButton } from "@/components/RecordButton";
 import { Waveform } from "@/components/Waveform";
 import { LiveTranscription } from "@/components/LiveTranscription";
 import { SentenceHistory } from "@/components/SentenceHistory";
+import { NudgesCard } from "@/components/NudgesCard";
 import { PermissionModal } from "@/components/PermissionModal";
 import { Settings } from "@/components/Settings";
-import { TranscriptSentence } from "@shared/schema";
+import { TranscriptSentence, Nudge, ConversationState } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
@@ -37,6 +38,26 @@ export default function Home() {
     return saved || DEFAULT_WEBHOOK_URL;
   });
   
+  // AI Coaching State
+  const [nudges, setNudges] = useState<Nudge[]>([]);
+  const [conversationState, setConversationState] = useState<ConversationState>({
+    callStage: "intro",
+    bant: {
+      budget: false,
+      authority: false,
+      need: false,
+      timeline: false,
+    },
+    agendaSet: false,
+    competitorsMentioned: [],
+    personalCues: [],
+    objections: [],
+    repWordCount: 0,
+    prospectWordCount: 0,
+    startTime: Date.now(),
+    topicsCovered: [],
+  });
+  
   const { toast } = useToast();
   const recognitionRef = useRef<any>(null);
   const sessionTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -44,6 +65,7 @@ export default function Home() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
+  const sentenceQueueRef = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -82,9 +104,15 @@ export default function Home() {
         
         const detectedSentences = detectSentences(finalTranscript);
         if (detectedSentences.length > 0) {
-          detectedSentences.forEach(sentence => {
-            sendSentenceToWebhook(sentence);
-          });
+          // Queue sentences for sequential processing to prevent race conditions
+          for (const sentence of detectedSentences) {
+            sentenceQueueRef.current = sentenceQueueRef.current
+              .then(() => sendSentenceToWebhook(sentence))
+              .catch((error) => {
+                // Log error but don't break the queue
+                console.error("[Queue] Error processing sentence:", error);
+              });
+          }
         }
       } else {
         setTranscript(partialTranscriptRef.current + interimTranscript);
@@ -146,6 +174,44 @@ export default function Home() {
       .filter(s => s.length > 0 && s.split(" ").length >= 3);
   };
 
+  const analyzeSentenceWithAI = async (sentenceText: string) => {
+    try {
+      // Use functional state updater to get the latest conversation state
+      const currentState = await new Promise<ConversationState>((resolve) => {
+        setConversationState(state => {
+          resolve(state);
+          return state;
+        });
+      });
+
+      const elapsedTime = Math.floor((Date.now() - currentState.startTime) / 1000);
+      
+      const response: any = await apiRequest("POST", "/api/analyze", {
+        sentence: sentenceText,
+        conversationState: currentState,
+        elapsedTime,
+      });
+      
+      // Add new nudges to the state
+      if (response.nudges && response.nudges.length > 0) {
+        setNudges(prev => [...response.nudges, ...prev]);
+      }
+      
+      // Update conversation state using functional updater to merge with latest state
+      if (response.updatedState) {
+        setConversationState(prevState => ({
+          ...prevState,
+          ...response.updatedState,
+          // Ensure we don't lose data from concurrent updates
+          startTime: prevState.startTime, // Keep original start time
+        }));
+      }
+    } catch (error) {
+      console.error("[AI Analysis] Failed to analyze sentence:", error);
+      // Silently fail - don't interrupt the recording experience
+    }
+  };
+
   const sendSentenceToWebhook = async (sentenceText: string) => {
     const sentence: TranscriptSentence = {
       id: `${Date.now()}-${Math.random()}`,
@@ -162,12 +228,20 @@ export default function Home() {
     console.log(`[Client] Sending sentence to webhook: ${webhookUrl}`);
     console.log(`[Client] Sentence text: "${sentenceText}"`);
 
-    try {
-      await apiRequest("POST", "/api/webhook/send", {
+    // Run AI analysis and webhook send in parallel for faster response
+    const [, webhookResult] = await Promise.allSettled([
+      analyzeSentenceWithAI(sentenceText),
+      apiRequest("POST", "/api/webhook/send", {
         text: sentenceText,
         timestamp: sentence.timestamp,
         webhookUrl: webhookUrl,
-      });
+      }),
+    ]);
+
+    try {
+      if (webhookResult.status === "rejected") {
+        throw webhookResult.reason;
+      }
 
       setSentences(prev =>
         prev.map(s => s.id === sentence.id ? { ...s, status: "sent" as const } : s)
@@ -199,6 +273,52 @@ export default function Home() {
       });
     }
   };
+
+  const dismissNudge = (id: string) => {
+    setNudges(prev => prev.map(n => n.id === id ? { ...n, dismissed: true } : n));
+  };
+
+  // Auto-expire nudges
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const now = Date.now();
+      setNudges(prev => 
+        prev.map(n => 
+          !n.dismissed && n.autoExpireAt && n.autoExpireAt < now
+            ? { ...n, dismissed: true }
+            : n
+        )
+      );
+    }, 5000); // Check every 5 seconds
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // Reset conversation state when recording starts
+  useEffect(() => {
+    if (isRecording && sessionDuration === 0) {
+      setConversationState({
+        callStage: "intro",
+        bant: {
+          budget: false,
+          authority: false,
+          need: false,
+          timeline: false,
+        },
+        agendaSet: false,
+        competitorsMentioned: [],
+        personalCues: [],
+        objections: [],
+        repWordCount: 0,
+        prospectWordCount: 0,
+        startTime: Date.now(),
+        topicsCovered: [],
+      });
+      setNudges([]);
+      // Reset the sentence queue
+      sentenceQueueRef.current = Promise.resolve();
+    }
+  }, [isRecording, sessionDuration]);
 
   useEffect(() => {
     const updateWaveform = () => {
@@ -400,7 +520,7 @@ export default function Home() {
             defaultWebhookUrl={DEFAULT_WEBHOOK_URL}
           />
 
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             <div className="md:col-span-1">
               <LiveTranscription
                 transcript={transcript}
@@ -411,6 +531,14 @@ export default function Home() {
             
             <div className="md:col-span-1">
               <SentenceHistory sentences={sentences} />
+            </div>
+
+            <div className="md:col-span-2 lg:col-span-1">
+              <NudgesCard
+                nudges={nudges}
+                conversationState={conversationState}
+                onDismissNudge={dismissNudge}
+              />
             </div>
           </div>
 
