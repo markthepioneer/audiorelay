@@ -37,6 +37,6 @@ export async function sendSms({ to, message }: SendSmsOptions): Promise<boolean>
 }
 
 export function formatCoachingNudge(category: string, message: string, priority: string): string {
-  const emoji = priority === "critical" ? "🔴" : priority === "important" ? "⚠️" : "💡";
-  return `${emoji} ${category}: ${message}`;
+  const prefix = priority === "critical" ? "[CRITICAL]" : priority === "important" ? "[IMPORTANT]" : "[SUGGESTION]";
+  return `${prefix} ${category}: ${message}`;
 }

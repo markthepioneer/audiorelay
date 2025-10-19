@@ -91,8 +91,20 @@ export const aiAnalysisRequestSchema = z.object({
   conversationState: conversationStateSchema,
   elapsedTime: z.number(), // seconds since call started
   smsEnabled: z.boolean().optional(),
-  phoneNumber: z.string().optional(),
-});
+  phoneNumber: z.string().regex(/^\+[1-9]\d{1,14}$/).optional(), // E.164 format validation
+}).refine(
+  (data) => {
+    // If SMS is enabled, phone number must be provided and valid
+    if (data.smsEnabled === true) {
+      return data.phoneNumber !== undefined && data.phoneNumber.length > 0;
+    }
+    return true;
+  },
+  {
+    message: "Phone number is required when SMS notifications are enabled",
+    path: ["phoneNumber"],
+  }
+);
 
 export type AIAnalysisRequest = z.infer<typeof aiAnalysisRequestSchema>;
 
@@ -100,6 +112,11 @@ export type AIAnalysisRequest = z.infer<typeof aiAnalysisRequestSchema>;
 export const aiAnalysisResponseSchema = z.object({
   nudges: z.array(nudgeSchema),
   updatedState: conversationStateSchema,
+  smsDeliveryStatus: z.object({
+    attempted: z.boolean(),
+    success: z.boolean(),
+    error: z.string().optional(),
+  }).optional(),
 });
 
 export type AIAnalysisResponse = z.infer<typeof aiAnalysisResponseSchema>;

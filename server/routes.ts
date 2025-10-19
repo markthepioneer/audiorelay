@@ -22,21 +22,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.log(`[AI Analysis] Generated ${result.nudges.length} nudges`);
       
       // Send SMS for critical nudges if enabled
+      let smsDeliveryStatus: { attempted: boolean; success: boolean; error?: string } | undefined = undefined;
       if (body.smsEnabled && body.phoneNumber) {
         const criticalNudges = result.nudges.filter(n => n.priority === "critical");
         if (criticalNudges.length > 0) {
           console.log(`[SMS] Sending ${criticalNudges.length} critical nudges to ${body.phoneNumber}`);
+          
+          smsDeliveryStatus = {
+            attempted: true,
+            success: true,
+          };
+          
           for (const nudge of criticalNudges) {
             const message = formatCoachingNudge(nudge.category, nudge.message, nudge.priority);
-            await sendSms({
+            const success = await sendSms({
               to: body.phoneNumber,
               message: message,
             });
+            
+            if (!success) {
+              smsDeliveryStatus.success = false;
+              smsDeliveryStatus.error = "Failed to send SMS. Please check your phone number and Twilio credentials.";
+              console.error(`[SMS] Failed to send nudge to ${body.phoneNumber}`);
+              break; // Stop sending if one fails
+            }
           }
         }
       }
       
-      res.json(result);
+      res.json({
+        ...result,
+        smsDeliveryStatus,
+      });
     } catch (error: any) {
       console.error("[AI Analysis] Error:", error.message);
       res.status(500).json({

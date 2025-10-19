@@ -209,6 +209,15 @@ export default function Home() {
       
       console.log("[AI Analysis] Received response with", response.nudges?.length || 0, "nudges");
       
+      // Check SMS delivery status and show error if failed
+      if (response.smsDeliveryStatus?.attempted && !response.smsDeliveryStatus.success) {
+        toast({
+          title: "SMS Delivery Failed",
+          description: response.smsDeliveryStatus.error || "Could not send SMS notification",
+          variant: "destructive",
+        });
+      }
+      
       // Add new nudges to the state
       if (response.nudges && response.nudges.length > 0) {
         console.log("[AI Analysis] Adding nudges to state:", response.nudges);
