@@ -5,11 +5,14 @@ import { Waveform } from "@/components/Waveform";
 import { LiveTranscription } from "@/components/LiveTranscription";
 import { SentenceHistory } from "@/components/SentenceHistory";
 import { PermissionModal } from "@/components/PermissionModal";
+import { Settings } from "@/components/Settings";
 import { TranscriptSentence } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import { Button } from "@/components/ui/button";
+import { Settings as SettingsIcon } from "lucide-react";
 
-const WEBHOOK_URL = "https://markthepioneer.app.n8n.cloud/webhook-test/vapi-transcript";
+const DEFAULT_WEBHOOK_URL = "https://markthepioneer.app.n8n.cloud/webhook-test/vapi-transcript";
 
 export default function Home() {
   const [isRecording, setIsRecording] = useState(false);
@@ -23,6 +26,11 @@ export default function Home() {
   const [permissionError, setPermissionError] = useState<string | undefined>();
   const [audioData, setAudioData] = useState<Uint8Array>(new Uint8Array(128));
   const [permissionGranted, setPermissionGranted] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [webhookUrl, setWebhookUrl] = useState(() => {
+    const saved = localStorage.getItem("webhookUrl");
+    return saved || DEFAULT_WEBHOOK_URL;
+  });
   
   const { toast } = useToast();
   const recognitionRef = useRef<any>(null);
@@ -149,7 +157,7 @@ export default function Home() {
       await apiRequest("POST", "/api/webhook/send", {
         text: sentenceText,
         timestamp: sentence.timestamp,
-        webhookUrl: WEBHOOK_URL,
+        webhookUrl: webhookUrl,
       });
 
       setSentences(prev =>
@@ -297,6 +305,11 @@ export default function Home() {
     await startRecording();
   };
 
+  const handleWebhookUrlChange = (url: string) => {
+    setWebhookUrl(url);
+    localStorage.setItem("webhookUrl", url);
+  };
+
   const handlePermissionCancel = () => {
     setShowPermissionModal(false);
     setPermissionError(undefined);
@@ -321,11 +334,25 @@ export default function Home() {
       
       <main className="flex-1 overflow-hidden">
         <div className="max-w-4xl mx-auto px-4 md:px-6 py-8 md:py-12">
-          <div className="text-center mb-8">
-            <h1 className="text-2xl font-semibold mb-2">Audio Transcription Agent</h1>
-            <p className="text-sm text-muted-foreground">
-              Real-time speech to text with automatic webhook delivery
-            </p>
+          <div className="relative">
+            <div className="absolute right-0 top-0">
+              <Button
+                data-testid="button-settings"
+                variant="outline"
+                size="icon"
+                onClick={() => setShowSettings(true)}
+                aria-label="Settings"
+              >
+                <SettingsIcon className="h-4 w-4" />
+              </Button>
+            </div>
+            
+            <div className="text-center mb-8">
+              <h1 className="text-2xl font-semibold mb-2">Audio Transcription Agent</h1>
+              <p className="text-sm text-muted-foreground">
+                Real-time speech to text with automatic webhook delivery
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-col items-center mb-8 space-y-6">
@@ -343,6 +370,13 @@ export default function Home() {
             onRetry={handlePermissionRetry}
             onCancel={handlePermissionCancel}
             error={permissionError}
+          />
+
+          <Settings
+            open={showSettings}
+            onOpenChange={setShowSettings}
+            webhookUrl={webhookUrl}
+            onWebhookUrlChange={handleWebhookUrlChange}
           />
 
           <div className="grid gap-6 md:grid-cols-2">

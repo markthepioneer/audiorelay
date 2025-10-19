@@ -1,0 +1,223 @@
+import { useState, useEffect } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Settings as SettingsIcon, AlertCircle, CheckCircle2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+interface SettingsProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  webhookUrl: string;
+  onWebhookUrlChange: (url: string) => void;
+}
+
+export function Settings({ open, onOpenChange, webhookUrl, onWebhookUrlChange }: SettingsProps) {
+  const [tempUrl, setTempUrl] = useState(webhookUrl);
+  const [isValidating, setIsValidating] = useState(false);
+  const [validationStatus, setValidationStatus] = useState<"idle" | "valid" | "invalid">("idle");
+  const { toast } = useToast();
+
+  useEffect(() => {
+    setTempUrl(webhookUrl);
+    setValidationStatus("idle");
+  }, [webhookUrl, open]);
+
+  const validateWebhook = async () => {
+    if (!tempUrl.trim()) {
+      toast({
+        title: "Invalid URL",
+        description: "Please enter a webhook URL",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      new URL(tempUrl);
+    } catch {
+      toast({
+        title: "Invalid URL",
+        description: "Please enter a valid URL",
+        variant: "destructive",
+      });
+      setValidationStatus("invalid");
+      return;
+    }
+
+    setIsValidating(true);
+    setValidationStatus("idle");
+
+    try {
+      // Test the webhook endpoint
+      const response = await fetch("/api/webhook/send", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          text: "Test message from Listening Agent",
+          timestamp: Date.now(),
+          webhookUrl: tempUrl,
+        }),
+      });
+
+      if (response.ok) {
+        setValidationStatus("valid");
+        toast({
+          title: "Webhook Valid",
+          description: "Successfully connected to the webhook endpoint",
+        });
+      } else {
+        const data = await response.json();
+        setValidationStatus("invalid");
+        toast({
+          title: "Webhook Test Failed",
+          description: data.error || "Could not connect to the webhook",
+          variant: "destructive",
+        });
+      }
+    } catch (error) {
+      setValidationStatus("invalid");
+      toast({
+        title: "Connection Error",
+        description: "Failed to test the webhook connection",
+        variant: "destructive",
+      });
+    } finally {
+      setIsValidating(false);
+    }
+  };
+
+  const handleSave = () => {
+    if (!tempUrl.trim()) {
+      toast({
+        title: "Invalid URL",
+        description: "Please enter a webhook URL",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    try {
+      new URL(tempUrl);
+      onWebhookUrlChange(tempUrl);
+      onOpenChange(false);
+      toast({
+        title: "Settings Saved",
+        description: "Webhook URL has been updated",
+      });
+    } catch {
+      toast({
+        title: "Invalid URL",
+        description: "Please enter a valid URL",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleCancel = () => {
+    setTempUrl(webhookUrl);
+    setValidationStatus("idle");
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent data-testid="modal-settings" className="sm:max-w-[525px]">
+        <DialogHeader>
+          <div className="flex items-center gap-3">
+            <SettingsIcon className="h-5 w-5 text-primary" />
+            <DialogTitle>Settings</DialogTitle>
+          </div>
+          <DialogDescription>
+            Configure your webhook endpoint for receiving transcribed sentences.
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="grid gap-4 py-4">
+          <div className="space-y-2">
+            <Label htmlFor="webhook-url">Webhook URL</Label>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Input
+                  id="webhook-url"
+                  data-testid="input-webhook-url"
+                  type="url"
+                  placeholder="https://example.com/webhook"
+                  value={tempUrl}
+                  onChange={(e) => {
+                    setTempUrl(e.target.value);
+                    setValidationStatus("idle");
+                  }}
+                  className={
+                    validationStatus === "valid" 
+                      ? "pr-10 border-green-500 focus-visible:ring-green-500" 
+                      : validationStatus === "invalid"
+                      ? "pr-10 border-destructive focus-visible:ring-destructive"
+                      : "pr-10"
+                  }
+                />
+                {validationStatus === "valid" && (
+                  <CheckCircle2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-green-500" />
+                )}
+                {validationStatus === "invalid" && (
+                  <AlertCircle className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-destructive" />
+                )}
+              </div>
+              <Button
+                data-testid="button-test-webhook"
+                variant="outline"
+                onClick={validateWebhook}
+                disabled={isValidating || !tempUrl.trim()}
+              >
+                {isValidating ? "Testing..." : "Test"}
+              </Button>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Enter the full URL of your webhook endpoint. Use the Test button to verify the connection.
+            </p>
+          </div>
+
+          <div className="rounded-lg bg-muted/50 p-3 space-y-2">
+            <div className="text-sm font-medium">Webhook Format</div>
+            <div className="text-xs font-mono bg-background/50 p-2 rounded">
+              {`{
+  "text": "Transcribed sentence",
+  "timestamp": 1234567890
+}`}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Each complete sentence will be sent as a POST request with this JSON payload.
+            </p>
+          </div>
+        </div>
+
+        <DialogFooter className="gap-2">
+          <Button
+            data-testid="button-cancel-settings"
+            variant="outline"
+            onClick={handleCancel}
+          >
+            Cancel
+          </Button>
+          <Button
+            data-testid="button-save-settings"
+            onClick={handleSave}
+            disabled={!tempUrl.trim()}
+          >
+            Save Changes
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
