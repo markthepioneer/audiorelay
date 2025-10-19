@@ -176,6 +176,8 @@ export default function Home() {
 
   const analyzeSentenceWithAI = async (sentenceText: string) => {
     try {
+      console.log("[AI Analysis] Starting analysis for:", sentenceText.substring(0, 50));
+      
       // Use functional state updater to get the latest conversation state
       const currentState = await new Promise<ConversationState>((resolve) => {
         setConversationState(state => {
@@ -185,6 +187,7 @@ export default function Home() {
       });
 
       const elapsedTime = Math.floor((Date.now() - currentState.startTime) / 1000);
+      console.log("[AI Analysis] Calling API at elapsed time:", elapsedTime);
       
       const response: any = await apiRequest("POST", "/api/analyze", {
         sentence: sentenceText,
@@ -192,8 +195,11 @@ export default function Home() {
         elapsedTime,
       });
       
+      console.log("[AI Analysis] Received response with", response.nudges?.length || 0, "nudges");
+      
       // Add new nudges to the state
       if (response.nudges && response.nudges.length > 0) {
+        console.log("[AI Analysis] Adding nudges to state:", response.nudges);
         setNudges(prev => [...response.nudges, ...prev]);
       }
       
