@@ -189,11 +189,14 @@ export default function Home() {
       const elapsedTime = Math.floor((Date.now() - currentState.startTime) / 1000);
       console.log("[AI Analysis] Calling API at elapsed time:", elapsedTime);
       
-      const response: any = await apiRequest("POST", "/api/analyze", {
+      const res = await apiRequest("POST", "/api/analyze", {
         sentence: sentenceText,
         conversationState: currentState,
         elapsedTime,
       });
+      
+      // Parse the JSON response
+      const response: any = await res.json();
       
       console.log("[AI Analysis] Received response with", response.nudges?.length || 0, "nudges");
       
