@@ -2,9 +2,44 @@
 
 ## Overview
 
-A real-time audio transcription web application that captures speech through the browser's microphone, transcribes it using the Web Speech API, and sends complete sentences to configurable webhook endpoints. The application provides immediate visual feedback on recording status, live transcription display, and sentence history with delivery tracking.
+A real-time audio transcription web application with AI-powered sales coaching that captures speech through the browser's microphone, transcribes it using the Web Speech API, and provides intelligent, contextual coaching nudges for sales conversations. The application sends complete sentences to configurable webhook endpoints while analyzing conversation patterns in real-time to deliver actionable sales coaching based on BANT/MEDDIC methodologies.
 
-Built as a single-page application with a React frontend and Express backend, focusing on clarity, real-time feedback, and non-intrusive monitoring of the transcription process.
+Built as a single-page application with a React frontend and Express backend, focusing on clarity, real-time feedback, and intelligent sales performance improvement.
+
+## Key Features
+
+### Real-Time Audio Transcription
+- Browser-native speech recognition with continuous listening
+- Automatic sentence detection and segmentation
+- Live transcription display with visual feedback
+- Sentence history with webhook delivery status tracking
+
+### AI-Powered Sales Coaching
+- **Intelligent Nudge Generation**: Real-time analysis of conversation flow to generate contextual coaching suggestions
+- **BANT Tracking**: Automatic detection and tracking of Budget, Authority, Need, and Timeline discussions
+- **Talk-Time Monitoring**: Tracks speaking ratio between rep and prospect with alerts when rep exceeds 70%
+- **Conversation Stage Detection**: Automatically identifies call stage (intro, discovery, demo, close)
+- **Smart Pattern Recognition**:
+  - Missing agenda detection (first 90 seconds)
+  - Competitor mentions with battle-card suggestions
+  - Objection classification (price, priority, competitor, timing)
+  - Personal connection opportunities (hobbies, location, family)
+  - Emotional language detection and follow-up suggestions
+  - Call-to-action reminders before call end
+  - Storytelling opportunities during technical monologues
+  
+### Priority-Based Coaching System
+- **Critical Nudges** (Red): Missing agenda, >70% talk time, no clear next steps
+- **Important Nudges** (Yellow): BANT gaps, competitor mentions, objections
+- **Suggestions** (Blue): Personal cues, storytelling opportunities, emotional follow-ups
+- **Auto-Expiry**: Suggestions automatically dismiss after 60 seconds if not addressed
+- **Manual Dismiss**: Users can manually dismiss any nudge
+
+### Configurable Webhook Integration
+- Default n8n webhook endpoint with easy customization
+- Test webhook endpoint for local development
+- Real-time delivery status tracking
+- Detailed error handling with 404 detection
 
 ## User Preferences
 
@@ -32,7 +67,10 @@ Preferred communication style: Simple, everyday language.
 
 **Server Framework**: Express.js running on Node.js with ES modules.
 
-**API Structure**: RESTful endpoint at `/api/webhook/send` that acts as a proxy, forwarding transcribed sentences to external webhook URLs with proper error handling and validation.
+**API Structure**: 
+- `/api/webhook/send` - Proxy endpoint that forwards transcribed sentences to external webhook URLs with proper error handling and validation
+- `/api/analyze` - AI analysis endpoint that processes sentences and generates coaching nudges using OpenAI (gpt-5 model)
+- `/api/test-webhook` - Local test endpoint for webhook development and testing
 
 **Request Validation**: Zod schemas for type-safe request/response validation, ensuring data integrity between client and server.
 
@@ -51,6 +89,9 @@ Preferred communication style: Simple, everyday language.
 **Schema Design**: Zod schemas define the data contracts:
 - TranscriptSentence: id, text, timestamp, status (pending/sent/failed), optional error message
 - WebhookRequest/Response: structured payload for webhook communication
+- Nudge: id, priority (critical/important/suggestion), category, message, timestamp, dismissed status, optional auto-expiry
+- ConversationState: call stage, BANT tracking, agenda status, competitors mentioned, personal cues, objections, word counts, topics covered
+- AIAnalysisRequest/Response: structured payload for AI analysis with conversation context
 
 ### Authentication and Authorization
 
@@ -76,7 +117,9 @@ Preferred communication style: Simple, everyday language.
 - esbuild for server-side bundling
 - TypeScript for type checking across the stack
 
-**Webhook Integration**: Application sends POST requests to external webhook URLs (currently hardcoded to an n8n.cloud endpoint) with JSON payloads containing transcribed text and timestamps. Error handling captures and displays webhook delivery failures to the user.
+**Webhook Integration**: Application sends POST requests to external webhook URLs (default: `https://markthepioneer.app.n8n.cloud/webhook/vapi-transcript`) with JSON payloads containing transcribed text and timestamps. Webhook URL is configurable via Settings modal with localStorage persistence. Error handling captures and displays webhook delivery failures to the user.
+
+**AI Integration**: Real-time sales coaching powered by OpenAI (gpt-5 model) via Replit AI Integrations. The application analyzes transcribed sentences in real-time using AI to generate contextual coaching nudges based on sales best practices (BANT/MEDDIC methodologies). No external API key required - uses Replit-managed OpenAI endpoint with charges billed to Replit credits.
 
 **Browser APIs**:
 - Web Speech API (SpeechRecognition) - primary transcription engine
