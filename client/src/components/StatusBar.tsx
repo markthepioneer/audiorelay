@@ -5,9 +5,10 @@ import { useEffect, useState } from "react";
 interface StatusBarProps {
   isConnected: boolean;
   sessionDuration?: number;
+  webhookUrl?: string;
 }
 
-export function StatusBar({ isConnected, sessionDuration }: StatusBarProps) {
+export function StatusBar({ isConnected, sessionDuration, webhookUrl }: StatusBarProps) {
   const [theme, setTheme] = useState<"light" | "dark">("dark");
 
   useEffect(() => {
@@ -53,6 +54,18 @@ export function StatusBar({ isConnected, sessionDuration }: StatusBarProps) {
                 <span className="text-sm text-muted-foreground" data-testid="text-session-duration">
                   {formatDuration(sessionDuration)}
                 </span>
+              </>
+            )}
+
+            {webhookUrl && (
+              <>
+                <div className="h-4 w-px bg-border" />
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs text-muted-foreground">Webhook:</span>
+                  <span className="text-xs font-mono text-primary truncate max-w-[200px]" title={webhookUrl}>
+                    {webhookUrl.replace(/^https?:\/\//, '')}
+                  </span>
+                </div>
               </>
             )}
           </div>

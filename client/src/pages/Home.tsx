@@ -12,7 +12,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { Button } from "@/components/ui/button";
 import { Settings as SettingsIcon } from "lucide-react";
 
-const DEFAULT_WEBHOOK_URL = "https://markthepioneer.app.n8n.cloud/webhook-test/vapi-transcript";
+const DEFAULT_WEBHOOK_URL = "https://markthepioneer.app.n8n.cloud/webhook/vapi-transcript";
 
 export default function Home() {
   const [isRecording, setIsRecording] = useState(false);
@@ -29,6 +29,11 @@ export default function Home() {
   const [showSettings, setShowSettings] = useState(false);
   const [webhookUrl, setWebhookUrl] = useState(() => {
     const saved = localStorage.getItem("webhookUrl");
+    // If the saved URL is the old incorrect one, reset to the correct default
+    if (saved === "https://markthepioneer.app.n8n.cloud/webhook-test/vapi-transcript") {
+      localStorage.removeItem("webhookUrl");
+      return DEFAULT_WEBHOOK_URL;
+    }
     return saved || DEFAULT_WEBHOOK_URL;
   });
   
@@ -152,6 +157,10 @@ export default function Home() {
     setSentences(prev => [sentence, ...prev]);
     setShouldFlash(true);
     setTimeout(() => setShouldFlash(false), 600);
+
+    // Log the URL being used for debugging
+    console.log(`[Client] Sending sentence to webhook: ${webhookUrl}`);
+    console.log(`[Client] Sentence text: "${sentenceText}"`);
 
     try {
       await apiRequest("POST", "/api/webhook/send", {
@@ -306,9 +315,16 @@ export default function Home() {
   };
 
   const handleWebhookUrlChange = (url: string) => {
+    console.log(`[Client] Webhook URL updated to: ${url}`);
     setWebhookUrl(url);
     localStorage.setItem("webhookUrl", url);
   };
+
+  // Log the initial webhook URL on component mount
+  useEffect(() => {
+    console.log(`[Client] Using webhook URL: ${webhookUrl}`);
+    console.log(`[Client] Default webhook URL: ${DEFAULT_WEBHOOK_URL}`);
+  }, []);
 
   const handlePermissionCancel = () => {
     setShowPermissionModal(false);
@@ -330,7 +346,11 @@ export default function Home() {
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <StatusBar isConnected={isConnected} sessionDuration={isRecording ? sessionDuration : undefined} />
+      <StatusBar
+        isConnected={isConnected}
+        sessionDuration={isRecording ? sessionDuration : undefined}
+        webhookUrl={webhookUrl}
+      />
       
       <main className="flex-1 overflow-hidden">
         <div className="max-w-4xl mx-auto px-4 md:px-6 py-8 md:py-12">
@@ -377,6 +397,7 @@ export default function Home() {
             onOpenChange={setShowSettings}
             webhookUrl={webhookUrl}
             onWebhookUrlChange={handleWebhookUrlChange}
+            defaultWebhookUrl={DEFAULT_WEBHOOK_URL}
           />
 
           <div className="grid gap-6 md:grid-cols-2">

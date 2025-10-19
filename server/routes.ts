@@ -27,8 +27,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const requestSchema = webhookRequestSchema.extend({
         webhookUrl: z.string().url(),
       });
-      
+
       const body = requestSchema.parse(req.body);
+
+      console.log(`[Webhook] Sending to: ${body.webhookUrl}`);
+      console.log(`[Webhook] Payload:`, { text: body.text, timestamp: body.timestamp });
 
       const response = await fetch(body.webhookUrl, {
         method: "POST",
@@ -41,11 +44,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }),
       });
 
+      console.log(`[Webhook] Response status: ${response.status}`);
+      console.log(`[Webhook] Response headers:`, Object.fromEntries(response.headers.entries()));
+
       if (!response.ok) {
+        const responseText = await response.text();
+        console.error(`[Webhook] Error response body:`, responseText);
+
         if (response.status === 404) {
-          throw new Error(`Webhook endpoint not found (404). Please check that the webhook URL is correct and the n8n workflow is active.`);
+          throw new Error(`Webhook endpoint not found (404). Please check that the webhook URL is correct and the n8n workflow is active. URL: ${body.webhookUrl}`);
         }
-        throw new Error(`Webhook request failed with status ${response.status}`);
+        throw new Error(`Webhook request failed with status ${response.status}: ${responseText}`);
       }
 
       const responseData = await response.text();

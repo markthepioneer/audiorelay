@@ -18,9 +18,10 @@ interface SettingsProps {
   onOpenChange: (open: boolean) => void;
   webhookUrl: string;
   onWebhookUrlChange: (url: string) => void;
+  defaultWebhookUrl?: string;
 }
 
-export function Settings({ open, onOpenChange, webhookUrl, onWebhookUrlChange }: SettingsProps) {
+export function Settings({ open, onOpenChange, webhookUrl, onWebhookUrlChange, defaultWebhookUrl }: SettingsProps) {
   const [tempUrl, setTempUrl] = useState(webhookUrl);
   const [isValidating, setIsValidating] = useState(false);
   const [validationStatus, setValidationStatus] = useState<"idle" | "valid" | "invalid">("idle");
@@ -182,7 +183,7 @@ export function Settings({ open, onOpenChange, webhookUrl, onWebhookUrlChange }:
                 {isValidating ? "Testing..." : "Test"}
               </Button>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Button
                 data-testid="button-use-test-webhook"
                 variant="ghost"
@@ -196,8 +197,26 @@ export function Settings({ open, onOpenChange, webhookUrl, onWebhookUrlChange }:
               >
                 Use Test Webhook
               </Button>
+              {defaultWebhookUrl && (
+                <Button
+                  data-testid="button-reset-default"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setTempUrl(defaultWebhookUrl);
+                    setValidationStatus("idle");
+                    toast({
+                      title: "Reset to Default",
+                      description: "Webhook URL reset to default n8n endpoint",
+                    });
+                  }}
+                  className="text-xs"
+                >
+                  Reset to Default
+                </Button>
+              )}
               <span className="text-xs text-muted-foreground">
-                Click to use local test endpoint (logs to console)
+                Quick actions for webhook URL
               </span>
             </div>
           </div>
