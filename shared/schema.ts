@@ -90,6 +90,8 @@ export const aiAnalysisRequestSchema = z.object({
   sentence: z.string(),
   conversationState: conversationStateSchema,
   elapsedTime: z.number(), // seconds since call started
+  smsEnabled: z.boolean().optional(),
+  phoneNumber: z.string().optional(),
 });
 
 export type AIAnalysisRequest = z.infer<typeof aiAnalysisRequestSchema>;
@@ -101,3 +103,11 @@ export const aiAnalysisResponseSchema = z.object({
 });
 
 export type AIAnalysisResponse = z.infer<typeof aiAnalysisResponseSchema>;
+
+// User preferences schema
+export const userPreferencesSchema = z.object({
+  smsNotificationsEnabled: z.boolean().default(false),
+  phoneNumber: z.string().optional(), // E.164 format: +15551234567
+});
+
+export type UserPreferences = z.infer<typeof userPreferencesSchema>;

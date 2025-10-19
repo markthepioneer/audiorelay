@@ -2,6 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { webhookRequestSchema, aiAnalysisRequestSchema } from "@shared/schema";
 import { analyzeSentence } from "./lib/salesCoach";
+import { sendSms, formatCoachingNudge } from "./lib/twilio";
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -19,6 +20,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       
       console.log(`[AI Analysis] Generated ${result.nudges.length} nudges`);
+      
+      // Send SMS for critical nudges if enabled
+      if (body.smsEnabled && body.phoneNumber) {
+        const criticalNudges = result.nudges.filter(n => n.priority === "critical");
+        if (criticalNudges.length > 0) {
+          console.log(`[SMS] Sending ${criticalNudges.length} critical nudges to ${body.phoneNumber}`);
+          for (const nudge of criticalNudges) {
+            const message = formatCoachingNudge(nudge.category, nudge.message, nudge.priority);
+            await sendSms({
+              to: body.phoneNumber,
+              message: message,
+            });
+          }
+        }
+      }
       
       res.json(result);
     } catch (error: any) {

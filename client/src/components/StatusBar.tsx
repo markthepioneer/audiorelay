@@ -1,4 +1,4 @@
-import { Settings, Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useEffect, useState } from "react";
 
@@ -83,16 +83,6 @@ export function StatusBar({ isConnected, sessionDuration, webhookUrl }: StatusBa
               ) : (
                 <Moon className="h-5 w-5" />
               )}
-            </Button>
-            
-            <Button
-              data-testid="button-settings"
-              size="icon"
-              variant="ghost"
-              aria-label="Settings"
-              disabled
-            >
-              <Settings className="h-5 w-5" />
             </Button>
           </div>
         </div>

@@ -37,6 +37,13 @@ export default function Home() {
     }
     return saved || DEFAULT_WEBHOOK_URL;
   });
+  const [smsEnabled, setSmsEnabled] = useState(() => {
+    const saved = localStorage.getItem("smsEnabled");
+    return saved === "true";
+  });
+  const [phoneNumber, setPhoneNumber] = useState(() => {
+    return localStorage.getItem("phoneNumber") || "";
+  });
   
   // AI Coaching State
   const [nudges, setNudges] = useState<Nudge[]>([]);
@@ -193,6 +200,8 @@ export default function Home() {
         sentence: sentenceText,
         conversationState: currentState,
         elapsedTime,
+        smsEnabled,
+        phoneNumber,
       });
       
       // Parse the JSON response
@@ -449,6 +458,16 @@ export default function Home() {
     localStorage.setItem("webhookUrl", url);
   };
 
+  const handleSmsEnabledChange = (enabled: boolean) => {
+    setSmsEnabled(enabled);
+    localStorage.setItem("smsEnabled", enabled.toString());
+  };
+
+  const handlePhoneNumberChange = (phone: string) => {
+    setPhoneNumber(phone);
+    localStorage.setItem("phoneNumber", phone);
+  };
+
   // Log the initial webhook URL on component mount
   useEffect(() => {
     console.log(`[Client] Using webhook URL: ${webhookUrl}`);
@@ -527,6 +546,10 @@ export default function Home() {
             webhookUrl={webhookUrl}
             onWebhookUrlChange={handleWebhookUrlChange}
             defaultWebhookUrl={DEFAULT_WEBHOOK_URL}
+            smsEnabled={smsEnabled}
+            onSmsEnabledChange={handleSmsEnabledChange}
+            phoneNumber={phoneNumber}
+            onPhoneNumberChange={handlePhoneNumberChange}
           />
 
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">

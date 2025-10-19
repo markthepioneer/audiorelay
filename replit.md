@@ -41,6 +41,13 @@ Built as a single-page application with a React frontend and Express backend, fo
 - Real-time delivery status tracking
 - Detailed error handling with 404 detection
 
+### SMS Notifications
+- **Real-Time Text Alerts**: Receive critical coaching nudges via SMS during live sales calls
+- **Configurable in Settings**: Enable/disable SMS and set phone number (E.164 format)
+- **Critical Nudges Only**: Only the most important coaching alerts are sent to avoid notification fatigue
+- **Twilio Integration**: Powered by Twilio for reliable SMS delivery
+- **Persistent Preferences**: SMS settings saved in localStorage for convenience
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
@@ -69,7 +76,7 @@ Preferred communication style: Simple, everyday language.
 
 **API Structure**: 
 - `/api/webhook/send` - Proxy endpoint that forwards transcribed sentences to external webhook URLs with proper error handling and validation
-- `/api/analyze` - AI analysis endpoint that processes sentences and generates coaching nudges using OpenAI (gpt-5 model)
+- `/api/analyze` - AI analysis endpoint that processes sentences and generates coaching nudges using OpenAI (gpt-5 model). Also sends SMS notifications for critical nudges when enabled.
 - `/api/test-webhook` - Local test endpoint for webhook development and testing
 
 **Request Validation**: Zod schemas for type-safe request/response validation, ensuring data integrity between client and server.
@@ -91,7 +98,8 @@ Preferred communication style: Simple, everyday language.
 - WebhookRequest/Response: structured payload for webhook communication
 - Nudge: id, priority (critical/important/suggestion), category, message, timestamp, dismissed status, optional auto-expiry
 - ConversationState: call stage, BANT tracking, agenda status, competitors mentioned, personal cues, objections, word counts, topics covered
-- AIAnalysisRequest/Response: structured payload for AI analysis with conversation context
+- AIAnalysisRequest/Response: structured payload for AI analysis with conversation context, includes optional SMS preferences (smsEnabled, phoneNumber)
+- UserPreferences: smsNotificationsEnabled (boolean), phoneNumber (optional E.164 string)
 
 ### Authentication and Authorization
 
@@ -120,6 +128,8 @@ Preferred communication style: Simple, everyday language.
 **Webhook Integration**: Application sends POST requests to external webhook URLs (default: `https://markthepioneer.app.n8n.cloud/webhook/vapi-transcript`) with JSON payloads containing transcribed text and timestamps. Webhook URL is configurable via Settings modal with localStorage persistence. Error handling captures and displays webhook delivery failures to the user.
 
 **AI Integration**: Real-time sales coaching powered by OpenAI (gpt-5 model) via Replit AI Integrations. The application analyzes transcribed sentences in real-time using AI to generate contextual coaching nudges based on sales best practices (BANT/MEDDIC methodologies). No external API key required - uses Replit-managed OpenAI endpoint with charges billed to Replit credits.
+
+**SMS Integration**: Twilio integration for sending critical coaching nudges via SMS. Requires Twilio credentials stored as environment secrets (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER). SMS notifications are sent only for critical-priority nudges when enabled by the user in Settings. User's phone number and SMS preferences are stored in localStorage.
 
 **Browser APIs**:
 - Web Speech API (SpeechRecognition) - primary transcription engine

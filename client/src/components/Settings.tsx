@@ -10,7 +10,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Settings as SettingsIcon, AlertCircle, CheckCircle2 } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+import { Settings as SettingsIcon, AlertCircle, CheckCircle2, Bell } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface SettingsProps {
@@ -19,18 +20,36 @@ interface SettingsProps {
   webhookUrl: string;
   onWebhookUrlChange: (url: string) => void;
   defaultWebhookUrl?: string;
+  smsEnabled: boolean;
+  onSmsEnabledChange: (enabled: boolean) => void;
+  phoneNumber: string;
+  onPhoneNumberChange: (phone: string) => void;
 }
 
-export function Settings({ open, onOpenChange, webhookUrl, onWebhookUrlChange, defaultWebhookUrl }: SettingsProps) {
+export function Settings({ 
+  open, 
+  onOpenChange, 
+  webhookUrl, 
+  onWebhookUrlChange, 
+  defaultWebhookUrl,
+  smsEnabled,
+  onSmsEnabledChange,
+  phoneNumber,
+  onPhoneNumberChange,
+}: SettingsProps) {
   const [tempUrl, setTempUrl] = useState(webhookUrl);
+  const [tempSmsEnabled, setTempSmsEnabled] = useState(smsEnabled);
+  const [tempPhoneNumber, setTempPhoneNumber] = useState(phoneNumber);
   const [isValidating, setIsValidating] = useState(false);
   const [validationStatus, setValidationStatus] = useState<"idle" | "valid" | "invalid">("idle");
   const { toast } = useToast();
 
   useEffect(() => {
     setTempUrl(webhookUrl);
+    setTempSmsEnabled(smsEnabled);
+    setTempPhoneNumber(phoneNumber);
     setValidationStatus("idle");
-  }, [webhookUrl, open]);
+  }, [webhookUrl, smsEnabled, phoneNumber, open]);
 
   const validateWebhook = async () => {
     if (!tempUrl.trim()) {
@@ -108,13 +127,24 @@ export function Settings({ open, onOpenChange, webhookUrl, onWebhookUrlChange, d
       return;
     }
 
+    if (tempSmsEnabled && !tempPhoneNumber.trim()) {
+      toast({
+        title: "Phone Number Required",
+        description: "Please enter a phone number for SMS notifications",
+        variant: "destructive",
+      });
+      return;
+    }
+
     try {
       new URL(tempUrl);
       onWebhookUrlChange(tempUrl);
+      onSmsEnabledChange(tempSmsEnabled);
+      onPhoneNumberChange(tempPhoneNumber);
       onOpenChange(false);
       toast({
         title: "Settings Saved",
-        description: "Webhook URL has been updated",
+        description: "Your preferences have been updated",
       });
     } catch {
       toast({
@@ -127,6 +157,8 @@ export function Settings({ open, onOpenChange, webhookUrl, onWebhookUrlChange, d
 
   const handleCancel = () => {
     setTempUrl(webhookUrl);
+    setTempSmsEnabled(smsEnabled);
+    setTempPhoneNumber(phoneNumber);
     setValidationStatus("idle");
     onOpenChange(false);
   };
@@ -232,6 +264,45 @@ export function Settings({ open, onOpenChange, webhookUrl, onWebhookUrlChange, d
             <p className="text-xs text-muted-foreground">
               Each complete sentence will be sent as a POST request with this JSON payload.
             </p>
+          </div>
+
+          <div className="space-y-4 pt-4 border-t">
+            <div className="flex items-center gap-3">
+              <Bell className="h-4 w-4 text-primary" />
+              <Label className="text-base font-medium">SMS Notifications</Label>
+            </div>
+            
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label htmlFor="sms-enabled">Enable SMS Alerts</Label>
+                <p className="text-xs text-muted-foreground">
+                  Receive critical coaching nudges via text message
+                </p>
+              </div>
+              <Switch
+                id="sms-enabled"
+                data-testid="switch-sms-enabled"
+                checked={tempSmsEnabled}
+                onCheckedChange={setTempSmsEnabled}
+              />
+            </div>
+
+            {tempSmsEnabled && (
+              <div className="space-y-2">
+                <Label htmlFor="phone-number">Phone Number</Label>
+                <Input
+                  id="phone-number"
+                  data-testid="input-phone-number"
+                  type="tel"
+                  placeholder="+15551234567"
+                  value={tempPhoneNumber}
+                  onChange={(e) => setTempPhoneNumber(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Enter your phone number in E.164 format (e.g., +1 for US, +44 for UK)
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
