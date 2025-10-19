@@ -129,13 +129,13 @@ Return your analysis as JSON.`;
         { role: "user", content: userMessage }
       ],
       response_format: { type: "json_object" },
-      max_completion_tokens: 2048,
+      max_completion_tokens: 8192, // GPT-5 uses reasoning tokens, need higher limit
     });
 
     const responseText = completion.choices[0]?.message?.content;
     
     if (!responseText) {
-      console.error("[Sales Coach] No content in AI response");
+      console.error("[Sales Coach] No content in AI response. Finish reason:", completion.choices[0]?.finish_reason);
       throw new Error("No response from AI");
     }
 
