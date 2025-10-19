@@ -63,6 +63,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test SMS endpoint
+  app.post("/api/test-sms", async (req, res) => {
+    try {
+      const { phoneNumber } = req.body;
+      
+      if (!phoneNumber) {
+        return res.status(400).json({
+          success: false,
+          error: "Phone number is required"
+        });
+      }
+      
+      console.log(`[Test SMS] Sending test message to ${phoneNumber}`);
+      
+      const testMessage = "[TEST] Sales Coaching Agent - This is a test message. If you receive this, SMS notifications are working correctly!";
+      
+      const success = await sendSms({
+        to: phoneNumber,
+        message: testMessage,
+      });
+      
+      if (success) {
+        res.json({
+          success: true,
+          message: `Test SMS sent to ${phoneNumber}`
+        });
+      } else {
+        res.status(500).json({
+          success: false,
+          error: "Failed to send test SMS. Check server logs for details."
+        });
+      }
+    } catch (error: any) {
+      console.error("[Test SMS] Error:", error.message);
+      res.status(500).json({
+        success: false,
+        error: error.message || "Failed to send test SMS"
+      });
+    }
+  });
+
   // Test webhook endpoint for local testing
   app.post("/api/test-webhook", async (req, res) => {
     console.log("[Test Webhook] Received:", {
