@@ -29,9 +29,23 @@ export async function sendSms({ to, message }: SendSmsOptions): Promise<boolean>
     });
 
     console.log(`[Twilio] SMS sent successfully. SID: ${result.sid}`);
+    console.log(`[Twilio] Status: ${result.status}, From: ${twilioPhoneNumber}, To: ${to}`);
+    console.log(`[Twilio] Full response:`, JSON.stringify({
+      sid: result.sid,
+      status: result.status,
+      errorCode: result.errorCode,
+      errorMessage: result.errorMessage,
+      dateCreated: result.dateCreated,
+    }));
     return true;
-  } catch (error) {
+  } catch (error: any) {
     console.error("[Twilio] Failed to send SMS:", error);
+    console.error("[Twilio] Error details:", {
+      code: error.code,
+      message: error.message,
+      status: error.status,
+      moreInfo: error.moreInfo,
+    });
     return false;
   }
 }
