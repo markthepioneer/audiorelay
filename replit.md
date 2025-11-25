@@ -36,14 +36,17 @@ Built as a single-page application with a React frontend and Express backend, fo
 - **Manual Dismiss**: Users can manually dismiss any nudge
 
 ### Configurable Webhook Integration
+- **Enable/Disable Toggle**: Webhook can be temporarily disconnected via Settings for testing or auditing
 - Default n8n webhook endpoint with easy customization
 - Test webhook endpoint for local development
 - Real-time delivery status tracking
 - Detailed error handling with 404 detection
+- When disabled, AI coaching still runs but sentences are not sent externally
 
 ### SMS Notifications
 - **Real-Time Text Alerts**: Receive critical coaching nudges via SMS during live sales calls
-- **Configurable in Settings**: Enable/disable SMS and set phone number (E.164 format)
+- **Configurable in Settings**: Enable/disable SMS and set phone number
+- **Flexible Phone Input**: Accepts various formats (4067506135, +14067506135, (406) 750-6135) - normalized server-side to E.164
 - **Critical Nudges Only**: Only the most important coaching alerts are sent to avoid notification fatigue
 - **Twilio Integration**: Powered by Twilio for reliable SMS delivery
 - **Persistent Preferences**: SMS settings saved in localStorage for convenience
