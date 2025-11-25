@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Settings as SettingsIcon, AlertCircle, CheckCircle2, Bell } from "lucide-react";
+import { Settings as SettingsIcon, AlertCircle, CheckCircle2, Bell, Webhook } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 interface SettingsProps {
@@ -20,6 +20,8 @@ interface SettingsProps {
   webhookUrl: string;
   onWebhookUrlChange: (url: string) => void;
   defaultWebhookUrl?: string;
+  webhookEnabled: boolean;
+  onWebhookEnabledChange: (enabled: boolean) => void;
   smsEnabled: boolean;
   onSmsEnabledChange: (enabled: boolean) => void;
   phoneNumber: string;
@@ -32,12 +34,15 @@ export function Settings({
   webhookUrl, 
   onWebhookUrlChange, 
   defaultWebhookUrl,
+  webhookEnabled,
+  onWebhookEnabledChange,
   smsEnabled,
   onSmsEnabledChange,
   phoneNumber,
   onPhoneNumberChange,
 }: SettingsProps) {
   const [tempUrl, setTempUrl] = useState(webhookUrl);
+  const [tempWebhookEnabled, setTempWebhookEnabled] = useState(webhookEnabled);
   const [tempSmsEnabled, setTempSmsEnabled] = useState(smsEnabled);
   const [tempPhoneNumber, setTempPhoneNumber] = useState(phoneNumber);
   const [isValidating, setIsValidating] = useState(false);
@@ -46,10 +51,11 @@ export function Settings({
 
   useEffect(() => {
     setTempUrl(webhookUrl);
+    setTempWebhookEnabled(webhookEnabled);
     setTempSmsEnabled(smsEnabled);
     setTempPhoneNumber(phoneNumber);
     setValidationStatus("idle");
-  }, [webhookUrl, smsEnabled, phoneNumber, open]);
+  }, [webhookUrl, webhookEnabled, smsEnabled, phoneNumber, open]);
 
   const validateWebhook = async () => {
     if (!tempUrl.trim()) {
@@ -118,7 +124,7 @@ export function Settings({
   };
 
   const handleSave = () => {
-    if (!tempUrl.trim()) {
+    if (tempWebhookEnabled && !tempUrl.trim()) {
       toast({
         title: "Invalid URL",
         description: "Please enter a webhook URL",
@@ -137,14 +143,19 @@ export function Settings({
     }
 
     try {
-      new URL(tempUrl);
+      if (tempWebhookEnabled && tempUrl.trim()) {
+        new URL(tempUrl);
+      }
       onWebhookUrlChange(tempUrl);
+      onWebhookEnabledChange(tempWebhookEnabled);
       onSmsEnabledChange(tempSmsEnabled);
       onPhoneNumberChange(tempPhoneNumber);
       onOpenChange(false);
       toast({
         title: "Settings Saved",
-        description: "Your preferences have been updated",
+        description: tempWebhookEnabled 
+          ? "Your preferences have been updated" 
+          : "Webhook disabled - sentences will not be sent",
       });
     } catch {
       toast({
@@ -157,6 +168,7 @@ export function Settings({
 
   const handleCancel = () => {
     setTempUrl(webhookUrl);
+    setTempWebhookEnabled(webhookEnabled);
     setTempSmsEnabled(smsEnabled);
     setTempPhoneNumber(phoneNumber);
     setValidationStatus("idle");
@@ -177,94 +189,130 @@ export function Settings({
         </DialogHeader>
         
         <div className="grid gap-4 py-4">
-          <div className="space-y-2">
-            <Label htmlFor="webhook-url">Webhook URL</Label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Input
-                  id="webhook-url"
-                  data-testid="input-webhook-url"
-                  type="url"
-                  placeholder="https://example.com/webhook"
-                  value={tempUrl}
-                  onChange={(e) => {
-                    setTempUrl(e.target.value);
-                    setValidationStatus("idle");
-                  }}
-                  className={
-                    validationStatus === "valid" 
-                      ? "pr-10 border-green-500 focus-visible:ring-green-500" 
-                      : validationStatus === "invalid"
-                      ? "pr-10 border-destructive focus-visible:ring-destructive"
-                      : "pr-10"
-                  }
-                />
-                {validationStatus === "valid" && (
-                  <CheckCircle2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-green-500" />
-                )}
-                {validationStatus === "invalid" && (
-                  <AlertCircle className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-destructive" />
-                )}
+          <div className="space-y-4">
+            <div className="flex items-center gap-3">
+              <Webhook className="h-4 w-4 text-primary" />
+              <Label className="text-base font-medium">Webhook Integration</Label>
+            </div>
+            
+            <div className="flex items-center justify-between">
+              <div className="space-y-0.5">
+                <Label htmlFor="webhook-enabled">Enable Webhook</Label>
+                <p className="text-xs text-muted-foreground">
+                  Send transcribed sentences to external endpoint
+                </p>
               </div>
-              <Button
-                data-testid="button-test-webhook"
-                variant="outline"
-                onClick={validateWebhook}
-                disabled={isValidating || !tempUrl.trim()}
-              >
-                {isValidating ? "Testing..." : "Test"}
-              </Button>
+              <Switch
+                id="webhook-enabled"
+                data-testid="switch-webhook-enabled"
+                checked={tempWebhookEnabled}
+                onCheckedChange={setTempWebhookEnabled}
+              />
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <Button
-                data-testid="button-use-test-webhook"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  const testUrl = `${window.location.origin}/api/test-webhook`;
-                  setTempUrl(testUrl);
-                  setValidationStatus("idle");
-                }}
-                className="text-xs"
-              >
-                Use Test Webhook
-              </Button>
-              {defaultWebhookUrl && (
-                <Button
-                  data-testid="button-reset-default"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setTempUrl(defaultWebhookUrl);
-                    setValidationStatus("idle");
-                    toast({
-                      title: "Reset to Default",
-                      description: "Webhook URL reset to default n8n endpoint",
-                    });
-                  }}
-                  className="text-xs"
-                >
-                  Reset to Default
-                </Button>
-              )}
-              <span className="text-xs text-muted-foreground">
-                Quick actions for webhook URL
-              </span>
-            </div>
+
+            {tempWebhookEnabled && (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="webhook-url">Webhook URL</Label>
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Input
+                        id="webhook-url"
+                        data-testid="input-webhook-url"
+                        type="url"
+                        placeholder="https://example.com/webhook"
+                        value={tempUrl}
+                        onChange={(e) => {
+                          setTempUrl(e.target.value);
+                          setValidationStatus("idle");
+                        }}
+                        className={
+                          validationStatus === "valid" 
+                            ? "pr-10 border-green-500 focus-visible:ring-green-500" 
+                            : validationStatus === "invalid"
+                            ? "pr-10 border-destructive focus-visible:ring-destructive"
+                            : "pr-10"
+                        }
+                      />
+                      {validationStatus === "valid" && (
+                        <CheckCircle2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-green-500" />
+                      )}
+                      {validationStatus === "invalid" && (
+                        <AlertCircle className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-destructive" />
+                      )}
+                    </div>
+                    <Button
+                      data-testid="button-test-webhook"
+                      variant="outline"
+                      onClick={validateWebhook}
+                      disabled={isValidating || !tempUrl.trim()}
+                    >
+                      {isValidating ? "Testing..." : "Test"}
+                    </Button>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Button
+                      data-testid="button-use-test-webhook"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        const testUrl = `${window.location.origin}/api/test-webhook`;
+                        setTempUrl(testUrl);
+                        setValidationStatus("idle");
+                      }}
+                      className="text-xs"
+                    >
+                      Use Test Webhook
+                    </Button>
+                    {defaultWebhookUrl && (
+                      <Button
+                        data-testid="button-reset-default"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setTempUrl(defaultWebhookUrl);
+                          setValidationStatus("idle");
+                          toast({
+                            title: "Reset to Default",
+                            description: "Webhook URL reset to default n8n endpoint",
+                          });
+                        }}
+                        className="text-xs"
+                      >
+                        Reset to Default
+                      </Button>
+                    )}
+                    <span className="text-xs text-muted-foreground">
+                      Quick actions for webhook URL
+                    </span>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
-          <div className="rounded-lg bg-muted/50 p-3 space-y-2">
-            <div className="text-sm font-medium">Webhook Format</div>
-            <div className="text-xs font-mono bg-background/50 p-2 rounded">
-              {`{
+          {tempWebhookEnabled && (
+            <div className="rounded-lg bg-muted/50 p-3 space-y-2">
+              <div className="text-sm font-medium">Webhook Format</div>
+              <div className="text-xs font-mono bg-background/50 p-2 rounded">
+                {`{
   "text": "Transcribed sentence",
   "timestamp": 1234567890
 }`}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Each complete sentence will be sent as a POST request with this JSON payload.
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Each complete sentence will be sent as a POST request with this JSON payload.
-            </p>
-          </div>
+          )}
+          
+          {!tempWebhookEnabled && (
+            <div className="rounded-lg bg-yellow-500/10 border border-yellow-500/20 p-3">
+              <p className="text-sm text-yellow-600 dark:text-yellow-400">
+                Webhook is disabled. Transcribed sentences will not be sent to any external endpoint.
+              </p>
+            </div>
+          )}
 
           <div className="space-y-4 pt-4 border-t">
             <div className="flex items-center gap-3">

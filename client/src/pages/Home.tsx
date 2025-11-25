@@ -37,6 +37,10 @@ export default function Home() {
     }
     return saved || DEFAULT_WEBHOOK_URL;
   });
+  const [webhookEnabled, setWebhookEnabled] = useState(() => {
+    const saved = localStorage.getItem("webhookEnabled");
+    return saved !== "false"; // Default to true if not set
+  });
   const [smsEnabled, setSmsEnabled] = useState(() => {
     const saved = localStorage.getItem("smsEnabled");
     return saved === "true";
@@ -244,31 +248,32 @@ export default function Home() {
       id: `${Date.now()}-${Math.random()}`,
       text: sentenceText,
       timestamp: Date.now(),
-      status: "pending",
+      status: webhookEnabled ? "pending" : "sent", // Mark as sent immediately if webhook disabled
     };
 
     setSentences(prev => [sentence, ...prev]);
     setShouldFlash(true);
     setTimeout(() => setShouldFlash(false), 600);
 
+    // Always run AI analysis
+    analyzeSentenceWithAI(sentenceText);
+
+    // Skip webhook if disabled
+    if (!webhookEnabled) {
+      console.log(`[Client] Webhook disabled - skipping send for: "${sentenceText.substring(0, 50)}..."`);
+      return;
+    }
+
     // Log the URL being used for debugging
     console.log(`[Client] Sending sentence to webhook: ${webhookUrl}`);
     console.log(`[Client] Sentence text: "${sentenceText}"`);
 
-    // Run AI analysis and webhook send in parallel for faster response
-    const [, webhookResult] = await Promise.allSettled([
-      analyzeSentenceWithAI(sentenceText),
-      apiRequest("POST", "/api/webhook/send", {
+    try {
+      await apiRequest("POST", "/api/webhook/send", {
         text: sentenceText,
         timestamp: sentence.timestamp,
         webhookUrl: webhookUrl,
-      }),
-    ]);
-
-    try {
-      if (webhookResult.status === "rejected") {
-        throw webhookResult.reason;
-      }
+      });
 
       setSentences(prev =>
         prev.map(s => s.id === sentence.id ? { ...s, status: "sent" as const } : s)
@@ -467,6 +472,12 @@ export default function Home() {
     localStorage.setItem("webhookUrl", url);
   };
 
+  const handleWebhookEnabledChange = (enabled: boolean) => {
+    console.log(`[Client] Webhook enabled: ${enabled}`);
+    setWebhookEnabled(enabled);
+    localStorage.setItem("webhookEnabled", enabled.toString());
+  };
+
   const handleSmsEnabledChange = (enabled: boolean) => {
     setSmsEnabled(enabled);
     localStorage.setItem("smsEnabled", enabled.toString());
@@ -555,6 +566,8 @@ export default function Home() {
             webhookUrl={webhookUrl}
             onWebhookUrlChange={handleWebhookUrlChange}
             defaultWebhookUrl={DEFAULT_WEBHOOK_URL}
+            webhookEnabled={webhookEnabled}
+            onWebhookEnabledChange={handleWebhookEnabledChange}
             smsEnabled={smsEnabled}
             onSmsEnabledChange={handleSmsEnabledChange}
             phoneNumber={phoneNumber}

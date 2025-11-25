@@ -85,26 +85,30 @@ export const conversationStateSchema = z.object({
 
 export type ConversationState = z.infer<typeof conversationStateSchema>;
 
+// Helper function to normalize phone number to E.164 format
+export function normalizePhoneNumber(phone: string | undefined): string | undefined {
+  if (!phone) return undefined;
+  // Remove all non-digit characters except leading +
+  let normalized = phone.trim();
+  const hasPlus = normalized.startsWith('+');
+  normalized = normalized.replace(/\D/g, '');
+  if (hasPlus || normalized.length === 11) {
+    normalized = '+' + normalized;
+  } else if (normalized.length === 10) {
+    // Assume US number if 10 digits
+    normalized = '+1' + normalized;
+  }
+  return normalized;
+}
+
 // AI Analysis request schema
 export const aiAnalysisRequestSchema = z.object({
   sentence: z.string(),
   conversationState: conversationStateSchema,
   elapsedTime: z.number(), // seconds since call started
   smsEnabled: z.boolean().optional(),
-  phoneNumber: z.string().regex(/^\+[1-9]\d{1,14}$/).optional(), // E.164 format validation
-}).refine(
-  (data) => {
-    // If SMS is enabled, phone number must be provided and valid
-    if (data.smsEnabled === true) {
-      return data.phoneNumber !== undefined && data.phoneNumber.length > 0;
-    }
-    return true;
-  },
-  {
-    message: "Phone number is required when SMS notifications are enabled",
-    path: ["phoneNumber"],
-  }
-);
+  phoneNumber: z.string().optional(), // Flexible input - will be normalized server-side
+});
 
 export type AIAnalysisRequest = z.infer<typeof aiAnalysisRequestSchema>;
 

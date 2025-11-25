@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { webhookRequestSchema, aiAnalysisRequestSchema } from "@shared/schema";
+import { webhookRequestSchema, aiAnalysisRequestSchema, normalizePhoneNumber } from "@shared/schema";
 import { analyzeSentence } from "./lib/salesCoach";
 import { sendSms, formatCoachingNudge } from "./lib/twilio";
 import { z } from "zod";
@@ -11,7 +11,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const body = aiAnalysisRequestSchema.parse(req.body);
       
+      // Normalize phone number for SMS
+      const normalizedPhone = normalizePhoneNumber(body.phoneNumber);
+      
       console.log(`[AI Analysis] Analyzing sentence at ${body.elapsedTime}s into call`);
+      if (body.smsEnabled) {
+        console.log(`[AI Analysis] SMS enabled, phone: ${normalizedPhone || 'not set'}`);
+      }
       
       const result = await analyzeSentence(
         body.sentence,
@@ -21,30 +27,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       console.log(`[AI Analysis] Generated ${result.nudges.length} nudges`);
       
-      // Send SMS for critical nudges if enabled
+      // Send SMS for critical nudges if enabled and phone is valid
       let smsDeliveryStatus: { attempted: boolean; success: boolean; error?: string } | undefined = undefined;
-      if (body.smsEnabled && body.phoneNumber) {
-        const criticalNudges = result.nudges.filter(n => n.priority === "critical");
-        if (criticalNudges.length > 0) {
-          console.log(`[SMS] Sending ${criticalNudges.length} critical nudges to ${body.phoneNumber}`);
-          
+      if (body.smsEnabled && normalizedPhone) {
+        // Validate normalized phone is in E.164 format
+        const e164Regex = /^\+[1-9]\d{1,14}$/;
+        if (!e164Regex.test(normalizedPhone)) {
+          console.warn(`[SMS] Invalid phone number format: ${normalizedPhone}`);
           smsDeliveryStatus = {
-            attempted: true,
-            success: true,
+            attempted: false,
+            success: false,
+            error: `Invalid phone number format: ${body.phoneNumber}. Use format like +15551234567`,
           };
-          
-          for (const nudge of criticalNudges) {
-            const message = formatCoachingNudge(nudge.category, nudge.message, nudge.priority);
-            const success = await sendSms({
-              to: body.phoneNumber,
-              message: message,
-            });
+        } else {
+          const criticalNudges = result.nudges.filter(n => n.priority === "critical");
+          if (criticalNudges.length > 0) {
+            console.log(`[SMS] Sending ${criticalNudges.length} critical nudges to ${normalizedPhone}`);
             
-            if (!success) {
-              smsDeliveryStatus.success = false;
-              smsDeliveryStatus.error = "Failed to send SMS. Please check your phone number and Twilio credentials.";
-              console.error(`[SMS] Failed to send nudge to ${body.phoneNumber}`);
-              break; // Stop sending if one fails
+            smsDeliveryStatus = {
+              attempted: true,
+              success: true,
+            };
+            
+            for (const nudge of criticalNudges) {
+              const message = formatCoachingNudge(nudge.category, nudge.message, nudge.priority);
+              const success = await sendSms({
+                to: normalizedPhone,
+                message: message,
+              });
+              
+              if (!success) {
+                smsDeliveryStatus.success = false;
+                smsDeliveryStatus.error = "Failed to send SMS. Please check your phone number and Twilio credentials.";
+                console.error(`[SMS] Failed to send nudge to ${normalizedPhone}`);
+                break; // Stop sending if one fails
+              }
             }
           }
         }
@@ -55,10 +72,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         smsDeliveryStatus,
       });
     } catch (error: any) {
-      console.error("[AI Analysis] Error:", error.message);
+      console.error("[AI Analysis] Error:", error.message || error);
       res.status(500).json({
         nudges: [],
         updatedState: req.body.conversationState,
+        error: error.message || "Unknown error during analysis",
       });
     }
   });
